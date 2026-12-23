@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko" data-theme="dark">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -791,39 +791,39 @@ td + td, th + th {
     </div>
     <span class="login-title">English Review</span>
   </div>
-  <label for="pw">비밀번호</label>
+  <label for="pw">Password</label>
   <input id="pw" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" required>
-  <button>열기</button>
+  <button>Open</button>
   <p id="msg" role="alert"></p>
 </form>
 
 <div id="app" hidden>
   <header>
     <div class="bar">
-      <button id="prev" aria-label="이전 날짜">‹</button>
+      <button id="prev" aria-label="Previous date">‹</button>
       <button id="date" aria-expanded="false" aria-controls="cal"></button>
-      <button id="next" aria-label="다음 날짜">›</button>
-      <button id="theme" aria-label="밝기 전환">☀️</button>
+      <button id="next" aria-label="Next date">›</button>
+      <button id="theme" aria-label="Switch theme">☀️</button>
     </div>
     <div class="tabs" id="tabs"></div>
     <div id="cal" hidden>
       <div class="month">
-        <button id="mprev" aria-label="이전 달">‹</button>
+        <button id="mprev" aria-label="Previous month">‹</button>
         <b id="mname"></b>
-        <button id="mnext" aria-label="다음 달">›</button>
+        <button id="mnext" aria-label="Next month">›</button>
       </div>
       <div class="grid" id="grid"></div>
-      <p class="legend"><span><i class="dot"></i>복습</span><span><i class="dot class"></i>수업정리</span><span><i class="dot pic"></i>그림</span></p>
+      <p class="legend"><span><i class="dot"></i>Review</span><span><i class="dot class"></i>Class notes</span><span><i class="dot pic"></i>Pictures</span></p>
       <div class="list" id="list"></div>
-      <button id="lock">이 기기에서 잠그기</button>
+      <button id="lock">Lock on this device</button>
     </div>
   </header>
   <main id="main"></main>
-  <iframe id="frame" title="그림 학습지" hidden></iframe>
+  <iframe id="frame" title="Picture review" hidden></iframe>
 </div>
 
 <script>
-const $=i=>document.getElementById(i),WD='일월화수목금토',KEY='review-key',root=document.documentElement;
+const $=i=>document.getElementById(i),WD=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],MN=['January','February','March','April','May','June','July','August','September','October','November','December'],KEY='review-key',root=document.documentElement;
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
 let key,items=[],dates=[],cur,kind,month,seq=0;
 const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
@@ -839,12 +839,12 @@ async function derive(pw){const m=JSON.parse(new TextDecoder().decode(await getB
  const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);
  return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:b64(m.salt),iterations:m.iterations},base,{name:'AES-GCM',length:256},true,['decrypt'])}
 function login(msg){$('app').hidden=true;$('login').hidden=false;$('msg').textContent=msg||'';$('pw').focus()}
-const reason=e=>e.message==='net'||e instanceof TypeError?'불러오지 못했어요. 인터넷 연결을 확인해 주세요.':'비밀번호가 맞지 않아요.';
-$('login').onsubmit=async e=>{e.preventDefault();$('msg').textContent='확인하는 중…';
+const reason=e=>e.message==='net'||e instanceof TypeError?'Could not load. Please check your internet connection.':'Wrong password.';
+$('login').onsubmit=async e=>{e.preventDefault();$('msg').textContent='Checking…';
  try{key=await derive($('pw').value.trim());await loadManifest();
   store.set(KEY,JSON.stringify(await crypto.subtle.exportKey('jwk',key)));$('pw').value='';open()}catch(x){login(reason(x))}};
 $('lock').onclick=()=>{store.del(KEY);location.hash='';location.reload()};
-const label=d=>{const [y,m,n]=d.split('-').map(Number);return `${m}월 ${n}일 (${WD[new Date(y,m-1,n).getDay()]})`};
+const label=d=>{const [y,m,n]=d.split('-').map(Number);return `${MN[m-1].slice(0,3)} ${n} (${WD[new Date(y,m-1,n).getDay()]})`};
 const of=d=>items.filter(i=>i.date===d);
 function open(){$('login').hidden=true;$('app').hidden=false;route()}
 function route(){const [d,k]=location.hash.slice(1).split('/');
@@ -877,19 +877,19 @@ function updateProgress(){
 addEventListener('scroll',updateProgress,{passive:true});
 async function show(){const my=++seq,i=dates.indexOf(cur);$('prev').disabled=i<=0;$('next').disabled=i>=dates.length-1;
  $('date').textContent=label(cur)+' ▾';const own=of(cur);$('tabs').replaceChildren();$('tabs').hidden=own.length<2;
- for(const o of own){const b=document.createElement('button');b.textContent=o.kind==='sheet'?'학습지':'그림';b.setAttribute('aria-pressed',o.kind===kind);b.onclick=()=>go(cur,o.kind);$('tabs').append(b)}
- const it=own.find(o=>o.kind===kind);$('main').hidden=false;$('frame').hidden=true;$('main').textContent='불러오는 중…';
+ for(const o of own){const b=document.createElement('button');b.textContent=o.kind==='sheet'?'Study sheet':'Pictures';b.setAttribute('aria-pressed',o.kind===kind);b.onclick=()=>go(cur,o.kind);$('tabs').append(b)}
+ const it=own.find(o=>o.kind===kind);$('main').hidden=false;$('frame').hidden=true;$('main').textContent='Loading…';
  try{const h=await dec(await getBytes('data/'+it.file+'?v='+it.v));if(my!==seq)return;
   if(kind==='sheet'){$('main').innerHTML=h;enhanceTables($('main'))}
   else{$('main').hidden=true;$('main').textContent='';$('frame').hidden=false;$('frame').onload=frameTheme;$('frame').srcdoc=h;fit()}
-  scrollTo(0,0);updateProgress()}catch(e){if(my===seq)$('main').textContent='이 학습지를 불러오지 못했어요. 새로고침해 주세요.'}}
+  scrollTo(0,0);updateProgress()}catch(e){if(my===seq)$('main').textContent='Could not load this sheet. Please refresh the page.'}}
 function frameTheme(){const d=$('frame').contentDocument;if(!d||!d.documentElement)return;const light=root.dataset.theme==='light',b=d.getElementById('themeBtn');
  if(b){if((d.documentElement.dataset.theme==='light')!==light)b.click();b.style.display='none'}}
 function fit(){$('frame').style.height=Math.max(300,innerHeight-document.querySelector('header').offsetHeight)+'px'}
 addEventListener('resize',fit);
 function shift(n){const [y,m]=month.split('-').map(Number),d=new Date(y,m-1+n,1);month=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');drawCal()}
 $('mprev').onclick=()=>shift(-1);$('mnext').onclick=()=>shift(1);
-function drawCal(){const [y,m]=month.split('-').map(Number),g=$('grid'),l=$('list');$('mname').textContent=`${y}년 ${m}월`;
+function drawCal(){const [y,m]=month.split('-').map(Number),g=$('grid'),l=$('list');$('mname').textContent=`${MN[m-1]} ${y}`;
  $('mprev').disabled=month<=dates[0].slice(0,7);$('mnext').disabled=month>=dates[dates.length-1].slice(0,7);
  g.replaceChildren();l.replaceChildren();
  for(const w of WD){const s=document.createElement('span');s.textContent=w;g.append(s)}
@@ -902,7 +902,7 @@ function drawCal(){const [y,m]=month.split('-').map(Number),g=$('grid'),l=$('lis
   s.textContent=label(o.date);b.append(s,document.createElement('br'),o.title);b.onclick=()=>go(o.date,o.kind);l.append(b)}}
 (async()=>{const k=store.get(KEY);if(!k)return login();
  try{key=await crypto.subtle.importKey('jwk',JSON.parse(k),'AES-GCM',true,['decrypt']);await loadManifest();open()}
- catch(e){const net=e.message==='net'||e instanceof TypeError;if(!net)store.del(KEY);login(net?reason(e):'비밀번호를 다시 입력해 주세요.')}})();
+ catch(e){const net=e.message==='net'||e instanceof TypeError;if(!net)store.del(KEY);login(net?reason(e):'Please enter the password again.')}})();
 </script>
 </body>
 </html>
