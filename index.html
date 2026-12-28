@@ -688,6 +688,32 @@ td + td, th + th {
   }
 }
 
+/* Audio player row (inside the sticky header, so it stays while reading) */
+#audio {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 8px 0 0;
+}
+
+#audio button {
+  width: 100%;
+  color: var(--accent);
+  background: var(--accent-bg);
+  border-color: var(--accent-line);
+  font-weight: 700;
+}
+
+#audio audio {
+  display: block;
+  width: 100%;
+  height: 44px;
+  color-scheme: dark;
+}
+
+[data-theme="light"] #audio audio {
+  color-scheme: light;
+}
+
 /* Calm Login Screen */
 #login {
   max-width: 360px;
@@ -852,6 +878,7 @@ td + td, th + th {
       <button id="theme" aria-label="Switch theme">☀️</button>
     </div>
     <div class="tabs" id="tabs"></div>
+    <div id="audio" hidden></div>
     <div id="cal" hidden>
       <div class="month">
         <button id="mprev" aria-label="Previous month">‹</button>
@@ -877,7 +904,8 @@ function theme(t){root.dataset.theme=t;$('theme').textContent=t==='light'?'🌙'
 theme(store.get('sheet-theme')||'dark');
 $('theme').onclick=()=>{const t=root.dataset.theme==='light'?'dark':'light';theme(t);store.set('sheet-theme',t);if(!$('frame').hidden)frameTheme()};
 async function getBytes(u,opt){const r=await fetch(u,opt);if(!r.ok)throw new Error('net');return new Uint8Array(await r.arrayBuffer())}
-async function dec(bytes){const p=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(0,12)},key,bytes.slice(12));return new TextDecoder().decode(p)}
+const decRaw=b=>crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},key,b.slice(12));
+async function dec(bytes){return new TextDecoder().decode(await decRaw(bytes))}
 const fresh={cache:'no-cache'};
 async function loadManifest(){items=JSON.parse(await dec(await getBytes('data/manifest.bin',fresh)));
  dates=[...new Set(items.map(i=>i.date))].sort()}
@@ -913,6 +941,18 @@ function enhanceTables(container){
   });
  });
 }
+let audioDate,audioUrl;
+function drawAudio(){const box=$('audio'),d=cur;if(audioDate===d)return; // same day: keep playing when the tab changes
+ audioDate=d;const old=box.querySelector('audio');if(old)old.pause();if(audioUrl)URL.revokeObjectURL(audioUrl);audioUrl=null;
+ const it=of(d).find(i=>i.audio);box.replaceChildren();box.hidden=!it;if(!it)return;
+ const b=document.createElement('button'),text=`▶ Listen (${it.audio.min} min)`;b.textContent=text;box.append(b);
+ b.onclick=async()=>{b.disabled=true;b.textContent='Loading audio…';
+  try{const raw=await decRaw(await getBytes('data/'+it.audio.file+'?v='+it.audio.v));if(audioDate!==d)return;
+   audioUrl=URL.createObjectURL(new Blob([raw],{type:'audio/mpeg'}));
+   const a=document.createElement('audio');a.controls=true;a.src=audioUrl;a.setAttribute('aria-label','Audio for '+label(d));box.replaceChildren(a);fit();
+   if('mediaSession' in navigator&&window.MediaMetadata)navigator.mediaSession.metadata=new MediaMetadata({title:label(d)+' English Review'});
+   a.play().catch(()=>{})} // some phones block autoplay after loading: the play button is there
+  catch(e){if(audioDate===d){b.disabled=false;b.textContent='Could not load the audio. Tap to try again.'}}}}
 function updateProgress(){
  const fill=$('progressFill');if(!fill)return;
  if($('main').hidden||$('app').hidden){fill.style.width='0%';return}
@@ -924,6 +964,7 @@ addEventListener('scroll',updateProgress,{passive:true});
 async function show(){const my=++seq,i=dates.indexOf(cur);$('prev').disabled=i<=0;$('next').disabled=i>=dates.length-1;
  $('date').textContent=label(cur)+' ▾';const own=of(cur);$('tabs').replaceChildren();$('tabs').hidden=own.length<2;
  for(const o of own){const b=document.createElement('button');b.textContent=o.kind==='sheet'?'Study sheet':'Pictures';b.setAttribute('aria-pressed',o.kind===kind);b.onclick=()=>go(cur,o.kind);$('tabs').append(b)}
+ drawAudio();
  const it=own.find(o=>o.kind===kind);$('main').hidden=false;$('frame').hidden=true;$('main').textContent='Loading…';
  try{const h=await dec(await getBytes('data/'+it.file+'?v='+it.v));if(my!==seq)return;
   if(kind==='sheet'){$('main').innerHTML=h;enhanceTables($('main'))}
